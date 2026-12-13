@@ -1,0 +1,22 @@
+<!-- ストアと拡張の一覧用 (128 px)。絵は 96 px、まわりに 16 px の余白 (Chrome Web Store の目安) -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4a86f2"/>
+      <stop offset="1" stop-color="#2352c0"/>
+    </linearGradient>
+  </defs>
+  <rect x="16" y="16" width="96" height="96" rx="24" fill="url(#bg)"/>
+  <!-- 音の波 (左) から、文字の行 (右) へ -->
+  <g stroke="#fff" stroke-linecap="round" stroke-width="7" fill="none">
+    <line x1="33" y1="56" x2="33" y2="72"/>
+    <line x1="44" y1="44" x2="44" y2="84"/>
+    <line x1="55" y1="51" x2="55" y2="77"/>
+    <line x1="66" y1="58" x2="66" y2="70" opacity=".85"/>
+  </g>
+  <g stroke="#fff" stroke-linecap="round" stroke-width="7" fill="none">
+    <line x1="80" y1="48" x2="95" y2="48"/>
+    <line x1="80" y1="64" x2="95" y2="64"/>
+    <line x1="80" y1="80" x2="89" y2="80"/>
+  </g>
+</svg>

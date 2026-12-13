@@ -4,7 +4,11 @@
   "version": "0.1.0",
   "description": "タブ・マイク・画面全体の音や音声ファイルを、ネットにつながずにブラウザの中で日本語に書き起こします。話者も分けられます。",
   "minimum_chrome_version": "124",
-  "action": { "default_title": "オフライン書き起こし" },
+  "icons": { "16": "icons/icon-16.png", "32": "icons/icon-32.png", "48": "icons/icon-48.png", "128": "icons/icon-128.png" },
+  "action": {
+    "default_title": "オフライン書き起こし",
+    "default_icon": { "16": "icons/icon-16.png", "32": "icons/icon-32.png" }
+  },
   "side_panel": { "default_path": "sidepanel.html" },
   "background": { "service_worker": "sw.js" },
   "permissions": ["sidePanel", "tabCapture"],

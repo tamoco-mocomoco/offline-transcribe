@@ -122,3 +122,13 @@ test('asrPiece: どうやっても付かなければ、はじめの結果を返�
   assert.equal((await asrPiece(m2.model, z, loudness(z), 0, z.length, {})).text, '');
   assert.equal(m2.calls.length, 0);
 });
+
+test('manifest: アイコンのファイルがあり、書いた大きさの PNG になっている', () => {
+  const all = { ...manifest.icons, ...manifest.action.default_icon };
+  assert.deepEqual(Object.keys(manifest.icons).sort((a, b) => a - b), ['16', '32', '48', '128']);
+  for (const [size, path] of Object.entries(all)) {
+    const png = readFileSync(new URL(`../extension/${path}`, import.meta.url));
+    assert.equal(png.subarray(1, 4).toString(), 'PNG', path);
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [+size, +size], path);
+  }
+});

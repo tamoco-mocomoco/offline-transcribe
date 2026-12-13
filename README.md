@@ -138,6 +138,10 @@ E2E で確かめること (音声は [test/fixtures/](test/fixtures/README.md)�
 - `env.localModelPath` を `http://…` や `chrome-extension://…` の完全な URL にすると、`preprocessor_config.json` があるかの確認で「なし」と判定され、processor が読まれずにエラーになりました。`/models/` のような、パスだけにしてください。
 - WASM のスレッドのために、manifest で COOP/COEP を付けています (`cross_origin_embedder_policy` / `cross_origin_opener_policy`)。
 
+## ストアに出すとき
+
+Chrome Web Store の欄ごとの文面 (説明・単一用途・権限の理由・データの使用) と、zip の作り方は [store/listing.md](store/listing.md) にまとめています。アイコンは `assets/*.svg` から `node scripts/icons.mjs` で作ります (Playwright が入れた chrome-headless-shell を使います)。
+
 ## ライセンス
 
 このリポジトリのコードは MIT ([LICENSE](LICENSE))。`setup.sh` が取ってくるものは、それぞれのライセンスです。
