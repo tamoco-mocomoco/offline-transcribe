@@ -1,10 +1,10 @@
 # offline-transcribe
 
-タブの音声や音声ファイルを、**ネットにつながずに**ブラウザの中で日本語に書き起こす Chrome 拡張です。
+タブの音声・マイク・画面全体の音 (OS) や音声ファイルを、**ネットにつながずに**ブラウザの中で日本語に書き起こす Chrome 拡張です。
 
 - 書き起こしのモデルは [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) (450M、Apache 2.0、2026-12-07 公開) を使います。動かすのは [transformers.js](https://github.com/huggingface/transformers.js) で、計算はブラウザの WebGPU (手元の GPU) で行います。
 - モデル (約 370 MB) は拡張の中に入れます。動いているあいだ、拡張はどこにも通信しません。音声も書き起こしも外に出ません。
-- ツールバーのボタンでサイドパネルを開き、「● このタブを録音」→「■ 止めて書き起こす」。音声・動画ファイルを選ぶか、パネルに落としても書き起こせます。
+- ツールバーのボタンでサイドパネルを開き、「● このタブを録音」→「■ 止めて書き起こす」。録る音は「このタブ」「このタブ＋マイク」「画面全体の音 (OS)」「画面全体の音 (OS)＋マイク」から選べます。音声・動画ファイルを選ぶか、パネルに落としても書き起こせます。
 - 「話者を分ける」を入れると、だれが話したかを「話者 A」「話者 B」…と付けます。これには、別の小さなモデル 2 つ (pyannote segmentation-3.0 と WeSpeaker ResNet34、あわせて約 33 MB) を使います。こちらも拡張の中に入れ、CPU (WASM) で動かします。
 
 > [!NOTE]
@@ -32,6 +32,12 @@ sh scripts/setup.sh
 ## 使い方
 
 - **タブの音声**: 書き起こしたいタブ (会議・動画など) を開いて、ツールバーのボタンを押す → サイドパネルの「● このタブを録音」。止めると書き起こします。録っているあいだも、タブの音は聞こえます。
+- **＋マイク (自分の声も)**: 「録る音」で「＋マイク」を選ぶと、マイクの音もまぜて録ります。ブラウザで開いたウェブ会議なら、相手の声 (タブ) と自分の声 (マイク) の両方が書き起こせます。
+  - はじめて使うときは、マイクの許可のページ (mic.html) がタブで開きます。「マイクを許可する」を押して、パネルでもう一度録音を押してください。サイドパネルからは、Chrome が許可を聞く画面を出せないためです。許可は拡張に残るので、1 回だけです。
+  - manifest の権限は増えません (マイクは、ふつうのウェブページと同じ許可で使います)。
+- **画面全体の音 (OS)**: デスクトップ版の Zoom・Teams など、ブラウザの外のアプリの音を録ります。録音を押すと Chrome の共有の画面が出るので、「画面全体」を選び、「システムの音声も共有する」を入れてください。画面の映像は使わず、すぐ止めます。
+  - Mac では、Chrome に「画面収録」の許可 (システム設定 → プライバシーとセキュリティ) が要ります。Mac でシステムの音声を共有できるのは macOS 14.2 以降・Chrome 141 以降、という報告があります ([addpipe のブログ](https://blog.addpipe.com/getdisplaymedia-allows-capturing-the-screen-with-system-sounds-on-chrome-on-macos/))。手元の Mac での確認は、まだです。
+  - 共有の「停止」を押すと、そこまでを書き起こします。
 - **ファイル**: 「音声ファイルを選ぶ」か、パネルに落とす。
 - 「「えーと」などを消す」を入れると、Transcribe 2 の clean モードで書き起こします。
 - 「話者を分ける」を入れると、行ごとに「話者 A」などを付けます。人数がわかっているときは、横の選択で人数を決めると確かになります (「人数は自動」でも、声の近さで人数を決めます)。
@@ -81,7 +87,7 @@ sh scripts/setup.sh
 
 ```bash
 npm test          # ブラウザなし: manifest の権限・CSP・COOP/COEP、無音で区切る・削る処理、句読点が消えたときのやりなおし (1 秒かからない)
-npm run test:e2e  # 組み立てた拡張を Chrome for Testing に読みこませて確かめる (約 2〜3 分)
+npm run test:e2e  # 組み立てた拡張を Chrome for Testing に読みこませて確かめる (約 4 分)
 ```
 
 E2E は、依存を足さずに Node.js (v24) の `node:test` と、Chrome DevTools Protocol を直接話す小さなクライアント ([test/cdp.mjs](test/cdp.mjs)) で動かします。
@@ -89,6 +95,7 @@ E2E は、依存を足さずに Node.js (v24) の `node:test` と、Chrome DevTo
 - 先に `sh scripts/setup.sh` で `extension/` を組み立てておきます。
 - ブラウザは、拡張を `--load-extension` で読める Chrome for Testing か Chromium を使います (ふつうの Chrome は、137 から読めなくなりました)。Playwright や Puppeteer が入れたものがあれば、自動で見つけます。なければ `npx @puppeteer/browsers install chrome@stable` などで入れて、`CHROME=<パス>` で渡してください。
 - ふだんは画面を出さずに (headless) 動かします。`E2E_HEADED=1` で画面を出します。
+- マイクは Chrome のにせもの (`--use-fake-device-for-media-stream` と `--use-file-for-fake-audio-capture`) に WAV を流し、許可は CDP の `Browser.grantPermissions` で与えます。許可の画面を自動で通す `--use-fake-ui-for-media-stream` を付けると、タブの録音が「Requested device not found」で失敗するので、画面全体の音のテストだけ、別のブラウザで付けて動かします。
 
 E2E で確かめること (音声は [test/fixtures/](test/fixtures/README.md)、下回ったら失敗):
 
@@ -103,9 +110,12 @@ E2E で確かめること (音声は [test/fixtures/](test/fixtures/README.md)�
 | 「えーと」などを消す | 「ええと」「えーと」「あのー」が残らない | ○ |
 | CPU (WASM) | 人の声の誤り率 2% 以下 | 0% |
 | タブの音声 | 会議を流したタブを録音して止めると、誤り率 4% 以下で、3 人に分かれる | 0.6%、3 人 (10 割) |
-| 通信 | 拡張のページ・ワーカーから、chrome-extension: / data: / blob: 以外への通信が 0 件 | 0 件 (拡張の中は 58 件) |
+| タブ＋マイク | 4 人の会議を流したタブと、にせのマイク (会議のあとに FLEURS の 1 文) をまぜて録り、全体の誤り率 4% 以下・マイクの文の誤り率 10% 以下。マイクの許可がないときは、録らずに許可のページを開く | 全体 0.4〜1.2%、マイクの文 0〜6% (1 文 31 字のうち 0〜2 字) |
+| マイクの許可のページ | 「マイクを許可する」で許可をもらえる | ○ |
+| 画面全体の音 (OS) | Chrome のにせものの共有の画面を通して録りはじめ、止めると録った長さが返る (headless では OS の音は流れないので、中身は確かめない) | ○ |
+| 通信 | 拡張のページ・ワーカーから、chrome-extension: / data: / blob: 以外への通信が 0 件 | 0 件 (拡張の中は 66 件) |
 
-- 話者分けの基準 (人数を当てる)、外への通信、区切らずに渡す、前後の無音を削らない、の 4 つの不具合は、わざと入れてみて、テストが落ちることを確かめました。
+- 話者分けの基準 (人数を当てる)、外への通信、区切らずに渡す、前後の無音を削らない、マイクをまぜない、の 5 つの不具合は、わざと入れてみて、テストが落ちることを確かめました。
 - 4 人の会議 (話者分けなし) で「。」が 1 つ抜けるのは、0.3 秒の間で話者が替わるところ (「進み具合から」「はい。」が「進み具合からはい。」になる) です。
 - 誤り率は、文字の書き方 (「2つ」と「二つ」、「370MB」と「370メガバイト」など) の違いも誤りに数えます。
 - 速さは、機械によって変わるので基準にせず、テストの最後に出す結果 (JSON) に書くだけにしています。
@@ -114,7 +124,8 @@ E2E で確かめること (音声は [test/fixtures/](test/fixtures/README.md)�
 
 ```text
 サイドパネル (sidepanel.html)
- ├─ タブの音声: chrome.tabCapture.getMediaStreamId → getUserMedia → AudioContext (16 kHz) → AudioWorklet で集める
+ ├─ 録音: このタブ (chrome.tabCapture.getMediaStreamId → getUserMedia) か、画面全体の音 (getDisplayMedia、映像はすぐ止める)
+ │     ＋マイク (getUserMedia) → AudioContext (16 kHz) で 1 つにまぜる → AudioWorklet で集める
  ├─ ファイル: read_audio (16 kHz)
  ├─ (話者を分けるとき) diarize: pyannote segmentation-3.0 で話しているところを出す → 息つぎで細かく切る
  │     → WeSpeaker で声の特徴 → 近い声をまとめる → 話者の替わり目で区切る (CPU / WASM、約 33 MB)

@@ -10,11 +10,14 @@
 //     (いまは 3 人で 10 割、4 人で約 9 割。4 人のほうは、0.3 秒で話者が替わるところの「。」が 1 つ抜ける)
 //   - 話者分け: 人数は自動で、3 人・4 人の会議の人数を当て、セリフの 9 割以上で話者が合う (いまはすべて合う)
 //   - タブの音声: 録音して止めると、ファイルと同じ基準で書き起こせる
+//   - タブ＋マイク: にせのマイク (FLEURS の 1 文) とタブ (4 人の会議) をまぜて録り、両方を書き起こせる (全体 4%・マイクの文 10% 以下)
+//   - 画面全体の音 (OS): 共有を自動で通して録りはじめ、止められる (headless では音の中身までは確かめられない)
 //   - 拡張のページ・ワーカーから、chrome-extension: / data: / blob: 以外への通信が 0 件
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { readFileSync, mkdirSync, copyFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, mkdtempSync, copyFileSync, existsSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import { launch, extensionIdFor } from './cdp.mjs';
@@ -58,7 +61,29 @@ export function speakerScore(answers, lines) {
   return answers.filter((l, i) => name.get(l.speaker) === String(got[i])).length / answers.length;
 }
 
-let browser, panel, server, port;
+// fixtures の 16 kHz の WAV を読む
+function readWav(f) {
+  const b = readFileSync(join(FIX, f)), d = b.indexOf('data') + 8;
+  return new Int16Array(b.buffer.slice(b.byteOffset + d, b.byteOffset + b.length));
+}
+// にせのマイクに流す WAV (48 kHz)。lead 秒の無音のあとに、fixtures の音声を流す
+function fakeMic(f, lead) {
+  const src = readWav(f), n = Math.round(lead * 48000) + src.length * 3, out = Buffer.alloc(44 + n * 2);
+  out.write('RIFF', 0); out.writeUInt32LE(36 + n * 2, 4); out.write('WAVEfmt ', 8); out.writeUInt32LE(16, 16);
+  out.writeUInt16LE(1, 20); out.writeUInt16LE(1, 22); out.writeUInt32LE(48000, 24); out.writeUInt32LE(96000, 28);
+  out.writeUInt16LE(2, 32); out.writeUInt16LE(16, 34); out.write('data', 36); out.writeUInt32LE(n * 2, 40);
+  const o = 44 + Math.round(lead * 48000) * 2;
+  for (let i = 0; i < src.length * 3; i++) { // 16 → 48 kHz (線形補間)
+    const x = i / 3, j = Math.floor(x), t = x - j;
+    out.writeInt16LE(Math.round(src[j] * (1 - t) + (src[Math.min(j + 1, src.length - 1)] * t)), o + i * 2);
+  }
+  const dir = mkdtempSync(join(tmpdir(), 'ote2e-mic-'));
+  writeFileSync(join(dir, 'mic.wav'), out);
+  return join(dir, 'mic.wav');
+}
+const MIC_LEAD = 44; // 4 人の会議 (41 秒) が終わってから、マイクで話す
+
+let browser, panel, server, port, micFile;
 const report = {};
 
 before(async () => {
@@ -70,14 +95,23 @@ before(async () => {
   for (const f of ['meeting3.wav', 'meeting4.wav', 'fleurs-ja-1744.wav', 'fleurs-ja-1961.wav']) copyFileSync(join(FIX, f), join(EXT, 'test', f));
   // タブの音声のテストで流すページ
   server = createServer((req, res) => {
-    if (req.url === '/meeting.html') return res.end('<!doctype html><audio src="/meeting3.wav" preload="auto"></audio>');
-    if (req.url === '/meeting3.wav') { res.setHeader('content-type', 'audio/wav'); return res.end(readFileSync(join(FIX, 'meeting3.wav'))); }
+    const m = req.url.match(/^\/(meeting[34])\.(html|wav)$/);
+    if (m?.[2] === 'html') return res.end(`<!doctype html><audio src="/${m[1]}.wav" preload="auto"></audio>`);
+    if (m?.[2] === 'wav') { res.setHeader('content-type', 'audio/wav'); return res.end(readFileSync(join(FIX, `${m[1]}.wav`))); }
     res.statusCode = 404; res.end();
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   port = server.address().port;
   // --allowlisted-extension-id: ツールバーのボタンを押さずにタブを録れるようにする (テストのためだけ)
-  browser = await launch(EXT, { headed: !!process.env.E2E_HEADED, args: [`--allowlisted-extension-id=${extensionIdFor(EXT)}`] });
+  // マイクと画面の共有は、Chrome のにせもの (fake) を使う: マイクには micFile が流れ、共有の画面は「画面全体」を自動で選ぶ。
+  // にせのマイクがファイルを読めるよう、音声サービスのサンドボックスを外す (テストのブラウザだけ)。
+  // 許可の画面を自動で通す --use-fake-ui-for-media-stream は、タブの録音を壊すので使わず、マイクの許可は CDP で与える
+  micFile = fakeMic('fleurs-ja-1744.wav', MIC_LEAD);
+  browser = await launch(EXT, { headed: !!process.env.E2E_HEADED, args: [
+    `--allowlisted-extension-id=${extensionIdFor(EXT)}`,
+    '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${micFile}%noloop`,
+    '--disable-features=AudioServiceSandbox', '--auto-select-desktop-capture-source=Entire screen',
+  ] });
   panel = await browser.open(`chrome-extension://${await browser.extensionId()}/sidepanel.html`);
 });
 
@@ -85,12 +119,13 @@ after(async () => {
   console.log('\n' + JSON.stringify(report, null, 1));
   await browser?.close();
   server?.close();
+  if (micFile) rmSync(dirname(micFile), { recursive: true, force: true });
 });
 
-const setOpts = ({ spk = false, nspk = 0, clean = false, device = 'webgpu' } = {}) => panel.eval((o) => {
+const setOpts = ({ spk = false, nspk = 0, clean = false, device = 'webgpu', source = 'tab' } = {}) => panel.eval((o) => {
   const $ = (id) => document.getElementById(id);
-  $('spk').checked = o.spk; $('nspk').value = String(o.nspk); $('clean').checked = o.clean; $('device').value = o.device;
-}, { spk, nspk, clean, device });
+  $('spk').checked = o.spk; $('nspk').value = String(o.nspk); $('clean').checked = o.clean; $('device').value = o.device; $('source').value = o.source;
+}, { spk, nspk, clean, device, source });
 const run = (file) => panel.eval((f) => window.__test(f), `test/${file}`);
 const joined = (r) => r.lines.map((l) => l.text).join('');
 
@@ -179,29 +214,110 @@ test('CPU (WASM) でも書き起こせる', async () => {
   await setOpts();
 });
 
-test('タブの音声を録音して、話者つきで書き起こせる', async () => {
-  const ans = json('meeting3.json');
-  const tab = await browser.open(`http://127.0.0.1:${port}/meeting.html`);
+// 会議の音声を流すタブを開いて録音し、流し終えて、録りはじめから minSec 秒たったら止める
+async function recordTab(name, minSec = 0) {
+  const tab = await browser.open(`http://127.0.0.1:${port}/${name}.html`);
   // 拡張は tabs の権限を持たないので、タブの URL は見えない。いちばん新しく開いたタブ (このページ以外) を録る
   const tabId = await panel.eval(async () => {
     const me = (await chrome.tabs.getCurrent()).id;
     return Math.max(...(await chrome.tabs.query({})).map((t) => t.id).filter((id) => id !== me));
   });
   assert.ok(tabId > 0, 'タブが見つかりません');
-  await setOpts({ spk: true });
+  const t0 = Date.now();
   await panel.eval((id) => window.__rec.start(id), tabId);
   await tab.eval(() => new Promise((resolve, reject) => {
     const a = document.querySelector('audio');
     a.onended = resolve; a.onerror = () => reject(new Error('音声を流せません'));
     a.play().catch(reject);
   }));
+  await new Promise((r) => setTimeout(r, Math.max(0, minSec * 1000 - (Date.now() - t0))));
   const r = await panel.eval(() => window.__rec.stop());
+  await browser.send('Target.closeTarget', { targetId: tab.targetId });
+  return { ...r, wall: (Date.now() - t0) / 1000 };
+}
+
+test('タブの音声を録音して、話者つきで書き起こせる', async () => {
+  const ans = json('meeting3.json');
+  await setOpts({ spk: true });
+  const r = await recordTab('meeting3');
   const e = cer(ans.map((l) => l.text).join(''), joined(r));
   const acc = speakerScore(ans, r.lines); // 録音のはじまりと再生のはじまりは少しずれるが、セリフのあいだ (0.5 秒) よりは小さい
   report.tab = { len: +r.len.toFixed(1), cer: +e.toFixed(4), speakers: r.speakers, acc: +acc.toFixed(2) };
   assert.ok(r.len > 60, `録れた音声が ${r.len.toFixed(1)} 秒しかありません`);
   assert.ok(e <= 0.04, `誤り率 ${(e * 100).toFixed(1)}%\n${r.text}`);
   assert.equal(r.speakers, 3, r.text);
+});
+
+test('タブ＋マイク: 会議の音声と、マイクで話した自分の声を、まとめて書き起こせる', async () => {
+  // にせのマイクは、録りはじめから MIC_LEAD 秒の無音のあと、FLEURS の 1 文を流す (会議の音声のあと)
+  const meeting = json('meeting4.json').map((l) => l.text).join('');
+  const { samples } = json('fleurs.json');
+  const mic = samples['fleurs-ja-1744'].verbatim;
+  const micSec = readWav('fleurs-ja-1744.wav').length / 16000;
+  await setOpts({ source: 'tabmic' });
+  // まだマイクの許可がないと、録りはじめずに、許可のページをタブで開いて知らせる
+  const id = await browser.extensionId();
+  const err = await panel.eval(() => window.__rec.start().then(() => 'started', (e) => e.message));
+  assert.match(err, /マイクの許可が要ります/);
+  assert.equal(await panel.eval(() => window.__rec.active()), false);
+  let tabs = [];
+  for (let i = 0; i < 50 && !tabs.length; i++) { // タブが開くのを待つ
+    tabs = (await browser.send('Target.getTargets')).targetInfos.filter((t) => t.url === `chrome-extension://${id}/mic.html`);
+    if (!tabs.length) await new Promise((r) => setTimeout(r, 100));
+  }
+  assert.equal(tabs.length, 1, '許可のページが開いていません');
+  await browser.send('Target.closeTarget', { targetId: tabs[0].targetId });
+  // 許可のページで押したことにする (headless では許可の画面を押せないので、CDP で許可を与える)
+  await browser.send('Browser.grantPermissions', { origin: `chrome-extension://${id}`, permissions: ['audioCapture'] });
+  const r = await recordTab('meeting4', MIC_LEAD + micSec + 1.5);
+  const text = joined(r);
+  const eAll = cer(meeting + mic, text);
+  const micText = r.lines.filter((l) => l.start >= MIC_LEAD - 2).map((l) => l.text).join(''); // 会議 (41 秒) のあとのところ
+  const eMic = cer(mic, micText);
+  report.tabmic = { len: +r.len.toFixed(1), cer: +eAll.toFixed(4), micCer: +eMic.toFixed(4) };
+  assert.ok(r.len > MIC_LEAD + micSec, `録れた音声が ${r.len.toFixed(1)} 秒しかありません`);
+  assert.ok(eAll <= 0.04, `誤り率 ${(eAll * 100).toFixed(1)}%\n${r.text}`);
+  assert.ok(eMic <= 0.1, `マイクの声の誤り率 ${(eMic * 100).toFixed(1)}%\n  期待: ${mic}\n  結果: ${micText}`);
+});
+
+test('マイクの許可のページで、許可をもらえる', async () => {
+  const id = await browser.extensionId();
+  // headless では許可の画面を押せないので、押したことにする (前のテストと同じ)
+  await browser.send('Browser.grantPermissions', { origin: `chrome-extension://${id}`, permissions: ['audioCapture'] });
+  const page = await browser.open(`chrome-extension://${id}/mic.html`);
+  const msg = await page.eval(async () => {
+    document.getElementById('ok').click();
+    for (let i = 0; i < 50 && !document.getElementById('msg').textContent; i++) await new Promise((r) => setTimeout(r, 100));
+    return document.getElementById('msg').textContent;
+  });
+  await browser.send('Target.closeTarget', { targetId: page.targetId });
+  assert.match(msg, /許可しました/);
+});
+
+test('画面全体の音 (OS) を録れる (共有の画面は Chrome のにせもので自動で通す)', { timeout: 180000 }, async () => {
+  // 共有の画面を自動で通す --use-fake-ui-for-media-stream は、タブの録音を壊すので、このテストだけ別のブラウザで動かす。
+  // headless では OS の音は流れないので、録りはじめて止められること・止めるまでの長さが録れることだけ確かめる。
+  // ほんとうの OS の音は、手元の Mac で確かめる
+  const b = await launch(EXT, { headed: !!process.env.E2E_HEADED, args: [
+    `--allowlisted-extension-id=${extensionIdFor(EXT)}`, '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream',
+  ] });
+  try {
+    const p = await b.open(`chrome-extension://${await b.extensionId()}/sidepanel.html`);
+    const label = await p.eval(() => {
+      const s = document.getElementById('source'); s.value = 'os'; s.dispatchEvent(new Event('change'));
+      return document.getElementById('rec').textContent;
+    });
+    assert.match(label, /画面の音/);
+    await p.eval(() => window.__rec.start());
+    await new Promise((r) => setTimeout(r, 4000));
+    const r = await p.eval(() => window.__rec.stop());
+    const outside = b.requests.filter((q) => /^(blob:)?chrome-extension:/.test(q.from) && !/^(chrome-extension|data|blob):/.test(q.url));
+    report.os = { len: +r.len.toFixed(1), outside: outside.length };
+    assert.ok(r.len > 1.5 && r.len < 8, `録れた長さ ${r.len.toFixed(1)} 秒`); // 共有がはじまるまで少しかかる
+    assert.deepEqual(outside, []);
+  } finally {
+    await b.close();
+  }
 });
 
 test('拡張から外への通信が 0 件', () => {

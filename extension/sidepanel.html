@@ -12,6 +12,14 @@
   </header>
 
   <section class="card">
+    <div class="row small">
+      <label>録る音 <select id="source">
+        <option value="tab">このタブ</option>
+        <option value="tabmic">このタブ＋マイク (自分の声も)</option>
+        <option value="os">画面全体の音 (OS)</option>
+        <option value="osmic">画面全体の音 (OS)＋マイク</option>
+      </select></label>
+    </div>
     <div class="row">
       <button id="rec">● このタブを録音</button>
       <button id="stop" disabled>■ 止めて書き起こす</button>
