@@ -1,0 +1,20 @@
+{
+  "name": "offline-transcribe",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome extension that transcribes tab audio and audio files offline with Cohere Transcribe 2 Nano (transformers.js + WebGPU), with optional speaker diarization",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "setup": "sh scripts/setup.sh",
+    "build": "node scripts/build.mjs .cache/transformers.js/packages/transformers node_modules",
+    "test": "node --test test/unit.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 --test-timeout=600000 test/e2e.test.mjs"
+  },
+  "devDependencies": {
+    "@huggingface/jinja": "0.5.10",
+    "@huggingface/tokenizers": "0.2.0",
+    "esbuild": "0.27.2",
+    "onnxruntime-web": "1.31.1"
+  }
+}

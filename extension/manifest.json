@@ -1,0 +1,16 @@
+{
+  "manifest_version": 3,
+  "name": "オフライン書き起こし (Transcribe 2 Nano)",
+  "version": "0.1.0",
+  "description": "タブの音声や音声ファイルを、ネットにつながずにブラウザの中で日本語に書き起こします。話者も分けられます。",
+  "minimum_chrome_version": "124",
+  "action": { "default_title": "オフライン書き起こし" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "background": { "service_worker": "sw.js" },
+  "permissions": ["sidePanel", "tabCapture"],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "cross_origin_opener_policy": { "value": "same-origin" }
+}

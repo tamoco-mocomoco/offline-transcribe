@@ -1,0 +1,7 @@
+node_modules/
+.cache/
+extension/sidepanel.js
+extension/ort/
+extension/models/
+extension/test/
+.DS_Store

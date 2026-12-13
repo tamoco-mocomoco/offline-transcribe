@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>オフライン書き起こし</title>
+<link rel="stylesheet" href="sidepanel.css">
+</head>
+<body>
+  <header>
+    <h1>オフライン書き起こし</h1>
+    <p class="sub">Cohere Transcribe 2 Nano を、このブラウザの中だけで動かします。音声もモデルも外に出しません。</p>
+  </header>
+
+  <section class="card">
+    <div class="row">
+      <button id="rec">● このタブを録音</button>
+      <button id="stop" disabled>■ 止めて書き起こす</button>
+      <span id="clock">0:00</span>
+    </div>
+    <div class="row">
+      <label class="file">音声ファイルを選ぶ<input type="file" id="file" accept="audio/*,video/*"></label>
+      <span class="hint">ここに落としても OK</span>
+    </div>
+    <div class="row small">
+      <label><input type="checkbox" id="clean"> 「えーと」などを消す</label>
+      <label><input type="checkbox" id="spk"> 話者を分ける</label>
+      <select id="nspk" title="話している人数"><option value="0">人数は自動</option><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option><option value="5">5 人</option></select>
+      <label>動かす所 <select id="device"><option value="webgpu">WebGPU</option><option value="wasm">CPU (WASM)</option></select></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <div id="status">待機中</div>
+    <div class="stats"><span id="stat"></span></div>
+  </section>
+
+  <section class="card">
+    <div class="row between">
+      <strong>書き起こし</strong>
+      <span><button id="copy" disabled>コピー</button> <button id="save" disabled>.txt で保存</button></span>
+    </div>
+    <div id="out"></div>
+  </section>
+
+  <script type="module" src="sidepanel.js"></script>
+</body>
+</html>

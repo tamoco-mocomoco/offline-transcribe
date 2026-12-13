@@ -1,0 +1,23 @@
+:root { --ink: #1d2230; --muted: #667085; --line: #e4e7ec; --accent: #2f6fde; --rec: #d92d20; }
+body { font: 14px/1.6 system-ui, -apple-system, "Hiragino Sans", sans-serif; color: var(--ink); margin: 0; padding: 12px; background: #f7f8fa; }
+h1 { font-size: 17px; margin: 0; }
+.sub { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
+.card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 4px 0; }
+.row.between { justify-content: space-between; }
+.small { font-size: 12px; color: var(--muted); }
+button, select { font: inherit; padding: 4px 10px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+button:disabled { opacity: .45; cursor: default; }
+#rec { color: var(--rec); border-color: var(--rec); font-weight: 700; }
+#rec.on { background: var(--rec); color: #fff; }
+#clock { font-family: Menlo, monospace; color: var(--muted); }
+.file { border: 1px dashed var(--accent); color: var(--accent); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.file input { display: none; }
+.hint { font-size: 12px; color: var(--muted); }
+body.drag { outline: 3px dashed var(--accent); outline-offset: -6px; }
+#status { font-size: 13px; }
+.stats { font-size: 12px; color: var(--muted); }
+#out p { margin: 6px 0; }
+#out time { font-family: Menlo, monospace; font-size: 11px; color: var(--muted); margin-right: 6px; }
+.spk { font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 4px; margin-right: 6px; color: #fff; }
+.spk.s0 { background: #2f6fde; } .spk.s1 { background: #d9480f; } .spk.s2 { background: #2b8a3e; } .spk.s3 { background: #862e9c; } .spk.s4 { background: #5c677d; }
