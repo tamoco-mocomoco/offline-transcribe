@@ -1,0 +1,37 @@
+<!doctype html>
+<!--
+  ストアの画面写真に写す、架空のウェブ会議のページ。
+  capture.mjs が http://127.0.0.1:<port>/meeting.html として配り、test/fixtures/meeting4.wav (4 人の会議) を流して、拡張にタブの音を録らせる。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>週次ミーティング</title>
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { font: 14px/1.5 'Noto Sans JP', 'Hiragino Sans', sans-serif; background: #1b2230; color: #e8edf5; height: 100vh; display: flex; flex-direction: column; }
+  header { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; }
+  header b { font-size: 16px; }
+  header span { font-size: 12px; color: #9aa6b8; }
+  .grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 20px; }
+  .tile { position: relative; border-radius: 12px; background: #2a3344; display: grid; place-items: center; }
+  .tile.talk { outline: 3px solid #4a86f2; }
+  .av { width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center; font-size: 28px; font-weight: 700; color: #fff; }
+  .name { position: absolute; left: 10px; bottom: 8px; font-size: 12px; background: rgba(0,0,0,.45); padding: 1px 8px; border-radius: 6px; }
+  footer { display: flex; justify-content: center; gap: 14px; padding: 16px; }
+  footer i { width: 44px; height: 44px; border-radius: 50%; background: #2f3a4e; display: grid; place-items: center; font-style: normal; font-size: 18px; }
+  footer i.end { background: #d92d20; width: 64px; border-radius: 22px; }
+</style>
+</head>
+<body>
+  <header><b>週次ミーティング</b><span>議題: デザイン案・公開日 ／ 4 人が参加中</span></header>
+  <div class="grid">
+    <div class="tile talk"><div class="av" style="background:#c2577a">さ</div><span class="name">さとう</span></div>
+    <div class="tile"><div class="av" style="background:#3f7d6e">す</div><span class="name">すずき</span></div>
+    <div class="tile"><div class="av" style="background:#8a6bbf">た</div><span class="name">たかはし</span></div>
+    <div class="tile"><div class="av" style="background:#b7803a">な</div><span class="name">なかむら</span></div>
+  </div>
+  <footer><i>🎙</i><i>📷</i><i>💬</i><i class="end">✕</i></footer>
+  <audio src="meeting4.wav" preload="auto"></audio>
+</body>
+</html>

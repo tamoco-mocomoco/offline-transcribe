@@ -140,7 +140,7 @@ E2E で確かめること (音声は [test/fixtures/](test/fixtures/README.md)�
 
 ## ストアに出すとき
 
-Chrome Web Store の欄ごとの文面 (説明・単一用途・権限の理由・データの使用) と、zip の作り方は [store/listing.md](store/listing.md) にまとめています。アイコンは `assets/*.svg` から `node scripts/icons.mjs` で作ります (Playwright が入れた chrome-headless-shell を使います)。
+Chrome Web Store の欄ごとの文面 (説明・単一用途・権限の理由・データの使用) と、zip の作り方は [store/listing.md](store/listing.md) にまとめています。アイコンは `assets/*.svg` から `node scripts/icons.mjs` で作ります (Playwright が入れた chrome-headless-shell を使います)。スクリーンショットとプロモーション タイルは、本物の拡張で書き起こした画面から作ります ([store/listing/README.md](store/listing/README.md))。
 
 ## ライセンス
 

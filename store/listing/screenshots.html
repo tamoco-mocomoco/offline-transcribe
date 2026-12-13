@@ -1,0 +1,270 @@
+<!doctype html>
+<!--
+  ストアの画面写真 (1280×800 × 4) とプロモタイル (440×280、1400×560)。
+  render.mjs が ?only=<id> で 1 枚ずつ開いて撮る (?only なしで開くと、全部を並べて見られる)。
+  画面の中身は capture.mjs が撮った本物の拡張の画面 (shots/)。体裁はオフラインOCR のストアの画像にそろえている。
+-->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --navy: #1E3A5F; --navy-2: #2C5F8A; --blue: #3A7BBF; --blue-soft: #EAF3FB;
+    --ink: #1F2A3A; --ink-soft: #5B6676; --line: #DCE4EE; --bg: #F6F9FC; --paper: #FFFFFF;
+    --mint: #2FA98A; --mint-soft: #E3F5EF; --coral: #F0715F; --coral-soft: #FDECE9; --sun: #F5B83D; --sun-soft: #FFF4DA;
+    --shadow: 0 14px 40px rgba(30, 58, 95, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Noto Sans JP', sans-serif; color: var(--ink); background: #888; line-height: 1.7; }
+  body.only { background: none; }
+  body.only .frame { margin: 0; }
+  .frame { position: relative; overflow: hidden; margin: 0 0 40px; background: linear-gradient(180deg, var(--paper), var(--bg)); }
+  .slide { width: 1280px; height: 800px; padding: 56px 64px; }
+  .dots::before { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 6% 12%, var(--sun-soft) 0 110px, transparent 111px),
+                radial-gradient(circle at 97% 4%, var(--mint-soft) 0 170px, transparent 171px),
+                radial-gradient(circle at 60% 106%, var(--coral-soft) 0 140px, transparent 141px); }
+  .frame > * { position: relative; }
+
+  .eyebrow { font-size: 14px; font-weight: 700; letter-spacing: .18em; color: var(--blue); }
+  h2 { font-size: 40px; font-weight: 900; color: var(--navy); line-height: 1.35; }
+  .lead { font-size: 18px; color: var(--ink-soft); margin-top: 6px; }
+  .head { text-align: center; margin-bottom: 30px; }
+  .mark { background: linear-gradient(transparent 64%, var(--sun-soft) 64%); }
+  .tag { display: inline-block; font-size: 13px; font-weight: 700; border-radius: 999px; padding: 1px 11px; }
+  .t-blue { background: var(--blue-soft); color: var(--navy-2); } .t-coral { background: var(--coral-soft); color: #c4503f; }
+  .t-sun { background: var(--sun-soft); color: #a8741a; } .t-mint { background: var(--mint-soft); color: #1f8068; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 22px; color: var(--navy); }
+  .brand img { width: 44px; height: 44px; margin: -4px; } /* アイコンの絵は 128 のうち 96 (まわりは透明な余白) */
+  svg.ck { width: 18px; height: 18px; flex: none; }
+  .note { position: absolute; font-size: 11px; color: var(--ink-soft); opacity: .85; }
+
+  /* 本物の画面 (shots/ の 2 倍の PNG) を切り抜いて置く: --w (表示の幅)、--x --y (切り抜く位置、表示の px) */
+  .shot { position: relative; overflow: hidden; border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); background: #f7f8fa; }
+  .shot img { position: absolute; left: calc(var(--x, 0px) * -1); top: calc(var(--y, 0px) * -1); width: var(--w); }
+  .win { border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid var(--line); background: #fff; }
+  .win .bar { height: 34px; background: #eef2f7; display: flex; align-items: center; gap: 7px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .win .bar i { width: 11px; height: 11px; border-radius: 50%; background: #f0715f; } .win .bar i:nth-child(2) { background: #f5b83d; } .win .bar i:nth-child(3) { background: #2fa98a; }
+  .win .bar span { margin-left: 12px; flex: 1; background: #fff; border-radius: 6px; font-size: 12px; color: var(--ink-soft); padding: 1px 12px; }
+  .win .body { display: flex; }
+  .win .page { flex: 1; overflow: hidden; background: #1b2230; }
+  .win .page img { width: 100%; display: block; }
+  .win .side { border-left: 1px solid var(--line); background: #f7f8fa; }
+  .win .side .sh { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; font-size: 12px; font-weight: 700; color: var(--ink); border-bottom: 1px solid var(--line); background: #fff; }
+  .win .side .sh img { width: 16px; height: 16px; }
+  .win .side .sh em { margin-left: auto; font-style: normal; color: var(--ink-soft); }
+  .win .shot { border-radius: 0; box-shadow: none; border: 0; }
+
+  /* 1. 表紙 */
+  #s1 { display: grid; grid-template-columns: 430px 1fr; gap: 44px; align-items: center; }
+  #s1 h1 { font-size: 44px; line-height: 1.32; font-weight: 900; color: var(--navy); margin: 18px 0 16px; }
+  #s1 .sub { font-size: 17px; color: var(--ink-soft); }
+  #s1 ul { list-style: none; margin-top: 24px; display: grid; gap: 10px; }
+  #s1 li { display: flex; align-items: center; gap: 10px; font-weight: 700; color: var(--navy); font-size: 17px; }
+  #s1 li svg { color: var(--mint); }
+  .result { position: absolute; background: #fff; border-radius: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); padding: 12px 14px 6px; }
+  .result .t { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--mint); font-size: 14px; }
+  .result .shot { box-shadow: none; border: 0; border-radius: 0; background: #fff; margin-top: 2px; }
+  #s1 .result { left: -40px; bottom: -70px; width: 380px; }
+  #s1 .tamoko { position: absolute; right: -40px; bottom: -150px; width: 150px; }
+
+  /* 2. 録る音 */
+  #s2 .grid { display: grid; grid-template-columns: 340px 1fr; gap: 40px; align-items: stretch; margin-top: 8px; }
+  .srcs { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 18px; }
+  .src { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 30px 26px; box-shadow: 0 8px 24px rgba(30,58,95,.08); }
+  .src .ic { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; margin-bottom: 16px; }
+  .src .ic svg { width: 30px; height: 30px; }
+  .src h3 { font-size: 21px; font-weight: 900; color: var(--navy); line-height: 1.4; margin-top: 6px; }
+  .src p { font-size: 15px; color: var(--ink-soft); margin-top: 4px; line-height: 1.6; }
+
+  /* 3. 話者とつなぎの言葉 */
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: center; }
+  .pane .cap { display: flex; align-items: baseline; gap: 10px; margin-top: 14px; }
+  .pane .cap b { font-size: 21px; font-weight: 900; color: var(--navy); }
+  .pane .cap span { font-size: 15px; color: var(--ink-soft); }
+  .ba { display: grid; gap: 10px; }
+  .ba .lbl { font-size: 15px; font-weight: 700; color: var(--ink-soft); margin-bottom: 4px; }
+  .ba .arrow { text-align: center; color: var(--mint); font-size: 22px; line-height: 1; }
+  .chips { display: flex; justify-content: center; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+  .chips span { background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; font-size: 15px; font-weight: 700; color: var(--navy-2); }
+
+  /* 4. 安全 */
+  #s4 { display: grid; grid-template-columns: 480px 1fr; gap: 48px; align-items: start; }
+  #s4 .art { width: 100%; border-radius: 18px; box-shadow: var(--shadow); margin: 22px 0 0; display: block; }
+  .checks { list-style: none; display: grid; gap: 14px; margin-top: 4px; }
+  .checks li { display: flex; gap: 14px; align-items: flex-start; }
+  .checks .c { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--mint-soft); color: var(--mint); display: grid; place-items: center; }
+  .checks b { display: block; color: var(--navy); font-size: 17px; }
+  .checks span { font-size: 14px; color: var(--ink-soft); }
+  .perm { margin-top: 22px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px 22px; box-shadow: 0 8px 24px rgba(30,58,95,.06); }
+  .perm h3 { font-size: 17px; font-weight: 900; color: var(--navy); }
+  .perm table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
+  .perm th, .perm td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; }
+  .perm th { width: 34%; font: 600 12px ui-monospace, monospace; color: var(--navy-2); }
+
+  /* プロモタイル */
+  #small { width: 440px; height: 280px; padding: 26px 26px; }
+  #small h1 { font-size: 30px; font-weight: 900; color: var(--navy); line-height: 1.3; margin-top: 18px; }
+  #small .brand { font-size: 19px; } #small .brand img { width: 38px; height: 38px; }
+  #small .chip { position: absolute; left: 26px; bottom: 24px; font-size: 13px; font-weight: 700; color: #1f8068; background: var(--mint-soft); border-radius: 999px; padding: 2px 12px; }
+  #small .shot { position: absolute; right: 22px; top: 82px; width: 196px; height: 172px; border-radius: 10px; }
+  #marquee { width: 1400px; height: 560px; padding: 60px 70px; }
+  #marquee h1 { font-size: 52px; font-weight: 900; color: var(--navy); line-height: 1.3; margin: 24px 0 22px; }
+  #marquee ul { list-style: none; display: flex; gap: 12px; }
+  #marquee li { display: flex; align-items: center; gap: 8px; font-weight: 700; color: var(--navy); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; font-size: 17px; }
+  #marquee li svg { color: var(--mint); }
+  #marquee .side-win { position: absolute; right: 70px; top: 50px; width: 600px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-tab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+  <symbol id="i-screen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M10 17v-4l4-1v4"/><circle cx="9" cy="17" r="1"/><circle cx="13" cy="16" r="1"/></symbol>
+</svg>
+
+<!-- 1. 表紙: タブを録って止めるだけ -->
+<section class="frame slide dots" id="s1">
+  <div>
+    <div class="brand"><img src="../../extension/icons/icon-128.png" alt=""><span>オフライン書き起こし</span></div>
+    <h1>会議の声を、<br><span class="mark">ブラウザの中だけで</span><br>文字にする。</h1>
+    <p class="sub">タブの音を録って、止めるだけ。手元のパソコンの GPU で、話した人ごとに書き起こします。</p>
+    <ul>
+      <li><svg class="ck"><use href="#i-check"/></svg>通信ゼロ・データ収集なし</li>
+      <li><svg class="ck"><use href="#i-check"/></svg>話者を分けて、時刻つきで</li>
+      <li><svg class="ck"><use href="#i-check"/></svg>Cohere Transcribe 2 Nano を WebGPU で</li>
+    </ul>
+  </div>
+  <div style="position:relative">
+    <div class="win">
+      <div class="bar"><i></i><i></i><i></i><span>meet.example.jp/weekly</span></div>
+      <div class="body" style="height:440px">
+        <div class="page"><img src="shots/meeting.png" alt=""></div>
+        <div class="side" style="width:300px">
+          <div class="sh"><img src="../../extension/icons/icon-32.png" alt="">オフライン書き起こし<em>✕</em></div>
+          <div class="shot" style="--w:300px; height:410px"><img src="shots/panel-speakers.png" alt=""></div>
+        </div>
+      </div>
+    </div>
+    <div class="result">
+      <div class="t"><svg class="ck"><use href="#i-check"/></svg>できました (このタブの音)</div>
+      <div class="shot" style="--w:380px; --x:12px; --y:66px; width:352px; height:166px"><img src="shots/out-speakers.png" alt=""></div>
+    </div>
+    <img class="tamoko" src="assets/tamoko.png" alt="">
+  </div>
+  <div class="note" style="left:64px; bottom:20px">画面は実際の拡張のものです。会議のページと音声は、説明のための架空の例です。</div>
+</section>
+
+<!-- 2. 録る音 -->
+<section class="frame slide dots" id="s2">
+  <div class="head">
+    <h2>タブも、マイクも、パソコン全体の音も。</h2>
+    <p class="lead">ウェブ会議も、デスクトップの会議アプリも、録っておいた音声も、文字にできます。</p>
+  </div>
+  <div class="grid">
+    <div class="shot" style="--w:340px; height:466px"><img src="shots/panel-recording.png" alt=""></div>
+    <div class="srcs">
+      <div class="src"><div class="ic t-blue"><svg><use href="#i-tab"/></svg></div><span class="tag t-blue">このタブ</span><h3>ブラウザの会議や動画</h3><p>ツールバーのボタンを押したタブの音を録ります。</p></div>
+      <div class="src"><div class="ic t-coral"><svg><use href="#i-mic"/></svg></div><span class="tag t-coral">このタブ＋マイク</span><h3>相手の声と、自分の声</h3><p>マイクをまぜて、会議の両方の声を残します。</p></div>
+      <div class="src"><div class="ic t-sun"><svg><use href="#i-screen"/></svg></div><span class="tag t-sun">画面全体の音 (OS)</span><h3>デスクトップの会議アプリ</h3><p>共有の画面で「システムの音声」を入れて録ります。</p></div>
+      <div class="src"><div class="ic t-mint"><svg><use href="#i-file"/></svg></div><span class="tag t-mint">音声ファイル</span><h3>録っておいた音声・動画</h3><p>選ぶか、パネルに落とすだけで書き起こします。</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. 話者とつなぎの言葉 -->
+<section class="frame slide dots" id="s3">
+  <div class="head">
+    <div class="eyebrow">SPEAKERS · CLEAN UP</div>
+    <h2>だれが話したかも、読みやすさも。</h2>
+  </div>
+  <div class="pair">
+    <div class="pane">
+      <div class="shot" style="--w:552px; --y:8px; height:412px; background:#fff"><img src="shots/out-speakers.png" alt=""></div>
+      <div class="cap"><span class="tag t-blue">話者分け</span><b>話した人ごとに分ける</b><span>人数は自動か、2〜5 人</span></div>
+    </div>
+    <div class="pane">
+      <div class="ba">
+        <div><div class="lbl">そのまま</div><div class="shot" style="--w:552px; --y:92px; height:92px; background:#fff"><img src="shots/out-verbatim.png" alt=""></div></div>
+        <div class="arrow">▼</div>
+        <div><div class="lbl">「えーと」などを消す</div><div class="shot" style="--w:552px; --y:92px; height:92px; background:#fff"><img src="shots/out-clean.png" alt=""></div></div>
+      </div>
+      <div class="cap"><span class="tag t-mint">つなぎの言葉</span><b>「えーと」を消して読みやすく</b></div>
+    </div>
+  </div>
+  <div class="chips">
+    <span>段落ごとに時刻つき</span>
+    <span>コピー・.txt で保存</span>
+    <span>WebGPU で 1 分を数秒 (なければ CPU)</span>
+  </div>
+</section>
+
+<!-- 4. 安全 -->
+<section class="frame slide dots" id="s4">
+  <div>
+    <div class="eyebrow">PRIVACY &amp; SECURITY</div>
+    <h2>音声も文字も、<br>パソコンの外に出ません。</h2>
+    <img class="art" src="assets/offline.webp" alt="">
+  </div>
+  <div style="padding-top:28px">
+    <ul class="checks">
+      <li><div class="c"><svg class="ck"><use href="#i-check"/></svg></div><div><b>書き起こしのための通信はありません</b><span>録った音声も、書き起こした文字も、サーバーに送りません。</span></div></li>
+      <li><div class="c"><svg class="ck"><use href="#i-check"/></svg></div><div><b>データを集めません</b><span>アカウントの登録も、利用の統計もありません。</span></div></li>
+      <li><div class="c"><svg class="ck"><use href="#i-check"/></svg></div><div><b>モデルは拡張の中に入っています</b><span>書き起こし (約 370 MB) と話者分け (約 33 MB) のモデルごと入れています。</span></div></li>
+      <li><div class="c"><svg class="ck"><use href="#i-check"/></svg></div><div><b>ソースコードを公開しています</b><span>何をしているかは、だれでも GitHub で確かめられます。</span></div></li>
+    </ul>
+    <div class="perm">
+      <h3>求める権限と、その理由</h3>
+      <table>
+        <tr><th>sidePanel</th><td>録音の操作と書き起こしを、ページの横に出す</td></tr>
+        <tr><th>tabCapture</th><td>ボタンを押したタブの音だけを録る</td></tr>
+        <tr><th>マイク・画面の共有</th><td>選んだときだけ。そのつど Chrome が許可を聞きます</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- 小さいプロモタイル 440×280 -->
+<section class="frame" id="small">
+  <div class="brand"><img src="../../extension/icons/icon-128.png" alt=""><span>オフライン書き起こし</span></div>
+  <h1>会議を、<br>その場で<br>文字に。</h1>
+  <div class="shot" style="--w:300px; --x:16px; --y:58px; background:#fff"><img src="shots/out-speakers.png" alt=""></div>
+  <span class="chip">通信ゼロ</span>
+</section>
+
+<!-- マーキー 1400×560 -->
+<section class="frame" id="marquee">
+  <div class="brand"><img src="../../extension/icons/icon-128.png" alt=""><span>オフライン書き起こし</span></div>
+  <h1>会議の声を、<br>ブラウザの中だけで<br>文字にする。</h1>
+  <ul>
+    <li><svg class="ck"><use href="#i-check"/></svg>通信ゼロ</li>
+    <li><svg class="ck"><use href="#i-check"/></svg>話者分け</li>
+    <li><svg class="ck"><use href="#i-check"/></svg>タブ・マイク・OS の音</li>
+  </ul>
+  <div class="side-win">
+    <div class="win">
+      <div class="bar"><i></i><i></i><i></i><span>meet.example.jp/weekly</span></div>
+      <div class="body" style="height:410px">
+        <div class="page"><img src="shots/meeting.png" alt=""></div>
+        <div class="side" style="width:300px">
+          <div class="sh"><img src="../../extension/icons/icon-32.png" alt="">オフライン書き起こし<em>✕</em></div>
+          <div class="shot" style="--w:300px; --y:336px; height:380px"><img src="shots/panel-speakers.png" alt=""></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // ?only=<id>: その 1 枚だけを、余白なしで出す (render.mjs が撮る)
+  const only = new URLSearchParams(location.search).get('only');
+  if (only) {
+    document.body.classList.add('only');
+    for (const f of document.querySelectorAll('.frame')) if (f.id !== only) f.remove();
+  }
+</script>
+</body>
+</html>

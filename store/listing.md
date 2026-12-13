@@ -98,10 +98,12 @@ Models: Cohere Transcribe 2 Nano (Apache 2.0), pyannote segmentation-3.0 (MIT), 
 | 欄 | 大きさ | ファイル |
 |---|---|---|
 | ストアのアイコン | 128×128 (絵は 96×96、まわりに透明な余白) | `extension/icons/icon-128.png` |
-| スクリーンショット (1〜5 枚) | 1280×800 か 640×400 | まだ |
-| 小さいプロモーション タイル | 440×280 | まだ |
+| スクリーンショット (1〜5 枚) | 1280×800 か 640×400 | `store/listing/out/screenshot-1.png`〜`screenshot-4.png` (この順に) |
+| 小さいプロモーション タイル | 440×280 | `store/listing/out/promo-small.png` |
+| マーキーのプロモーション タイル (任意) | 1400×560 | `store/listing/out/promo-marquee.png` |
 
 アイコンは `assets/icon.svg` (128) と `assets/icon-small.svg` (16・32・48) から、`node scripts/icons.mjs` で作ります。
+スクリーンショットとタイルは、本物の拡張で書き起こした画面から作ります (git には入れていないので、手元で作ってください)。作り方は [listing/README.md](listing/README.md) にあります。
 
 ## プライバシーへの取り組み
 
