@@ -4,6 +4,7 @@
 //   E2E_HEADED=1            画面を出して動かす (ふだんは headless)
 //
 // 基準 (下回ったら失敗):
+//   - パネルを開いただけで、モデルを読みこんで「準備ができました」になる
 //   - 人の声 (FLEURS 2 本): Cohere が Python で出した Nano の書き起こしとの文字の誤り率 2% 以下 (いまは 0%)
 //   - 3 人の会議: 答えとの文字の誤り率 3% 以下 (句読点・空白は除く。いまは約 0.6%)。セリフの 9 割以上が「。」「？」で終わる
 //     話者分けなし (3 人・4 人の会議) でも、句読点が 1 つもない段落がなく、文の終わりの「。」「？」を 8.5 割以上残す
@@ -134,6 +135,18 @@ test('拡張のページが cross-origin isolated で、WebGPU が使える', as
   report.env = r;
   assert.equal(r.isolated, true, 'COOP/COEP が効いていません (WASM のスレッドが使えない)');
   assert.equal(r.webgpu, true, 'WebGPU が使えません');
+});
+
+test('パネルを開いただけで、モデルを読みこんで「準備ができました」になる', async () => {
+  // 何も押さずに待つ。読みこむのは拡張の中のファイルだけ (外への通信は、最後のテストでまとめて確かめる)
+  const t0 = Date.now();
+  let s = '';
+  for (let i = 0; i < 1200 && !/準備ができました|エラー/.test(s); i++) {
+    s = await panel.eval(() => document.getElementById('status').textContent);
+    if (!/準備ができました|エラー/.test(s)) await new Promise((r) => setTimeout(r, 100));
+  }
+  report.preload = { status: s, waited: +((Date.now() - t0) / 1000).toFixed(1), stat: await panel.eval(() => document.getElementById('stat').textContent) };
+  assert.match(s, /準備ができました/);
 });
 
 test('人の声 (FLEURS) は、Python で出した Nano の書き起こしとほぼ同じ', async () => {
@@ -303,6 +316,7 @@ test('画面全体の音 (OS) を録れる (共有の画面は Chrome のにせ�
   ] });
   try {
     const p = await b.open(`chrome-extension://${await b.extensionId()}/sidepanel.html`);
+    await p.eval(() => window.__ready()); // パネルを開いたときのモデルの読みこみが終わってから録る (重なると共有のはじまりが遅れる)
     const label = await p.eval(() => {
       const s = document.getElementById('source'); s.value = 'os'; s.dispatchEvent(new Event('change'));
       return document.getElementById('rec').textContent;

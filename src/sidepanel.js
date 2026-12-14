@@ -16,29 +16,51 @@ env.useBrowserCache = false;
 env.backends.onnx.wasm.wasmPaths = chrome.runtime.getURL('ort/');
 
 const $ = (id) => document.getElementById(id);
-let asr = null, asrDevice = '';
+let asr = null, asrDevice = ''; // asr: 読みこみ中か、読みこみ済みのモデルの Promise
 let rec = null; // 録音中の { stream, ctx, bufs, t0, timer }
+let busy = false; // 書き起こし中
 let lastText = '';
 
 const fmt = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 const status = (s) => { $('status').textContent = s; };
 
-async function getAsr() {
+// 書き起こしのモデル。読みこみ中に録音や書き起こしがはじまっても、同じ読みこみを待つ (2 つ読まない)
+const LOADING = 'モデルを読みこみ中… (数秒かかります)';
+const READY = '準備ができました。録音するか、音声ファイルを選んでください';
+function getAsr() {
   const device = $('device').value;
   if (asr && asrDevice === device) return asr;
-  if (asr) await asr.dispose();
-  status('モデルを読みこみ中… (はじめは数秒かかります)');
-  const t0 = performance.now();
-  asr = await pipeline('automatic-speech-recognition', MODEL, { device, dtype: DTYPE });
+  const old = asr;
   asrDevice = device;
-  $('stat').textContent = `モデルの読みこみ ${((performance.now() - t0) / 1000).toFixed(1)} 秒`;
-  return asr;
+  const p = asr = (async () => {
+    if (old) await (await old.catch(() => null))?.dispose();
+    status(LOADING);
+    const t0 = performance.now();
+    const m = await pipeline('automatic-speech-recognition', MODEL, { device, dtype: DTYPE });
+    $('stat').textContent = `モデルの読みこみ ${((performance.now() - t0) / 1000).toFixed(1)} 秒 (${device})`;
+    return m;
+  })();
+  p.catch(() => { if (asr === p) asr = null; });
+  return p;
+}
+
+// パネルを開いたとき (と、動かす所や話者分けを変えたとき) に、モデルを先に読んでおく。
+// モデルは拡張の中にあるので、通信はしない。録音や書き起こしがはじまっていたら、その表示は上書きしない
+function preload() {
+  Promise.all([getAsr(), $('spk').checked && loadDiarizer()]).then(
+    () => { if ([LOADING, '待機中'].includes($('status').textContent)) status(READY); },
+    (e) => { console.error(e); status('エラー: ' + e.message); },
+  );
 }
 
 // 音声 (16 kHz の Float32Array) を、無音のところで区切りながら書き起こす。
 // 「話者を分ける」なら、先に話者の替わり目で区切り、それぞれに「話者 A」などを付ける
 const SPK = 'ABCDEFGHIJ';
 async function transcribe(audio, label) {
+  busy = true;
+  try { return await transcribeAll(audio, label); } finally { busy = false; }
+}
+async function transcribeAll(audio, label) {
   $('out').textContent = ''; lastText = '';
   $('copy').disabled = $('save').disabled = true;
   let pieces = splitAtPauses(audio, SR).map(([a, b]) => [a, b, -1]), dz = null;
@@ -179,6 +201,9 @@ function guard(fn) {
   };
 }
 $('source').onchange = () => { $('rec').textContent = SOURCES[$('source').value].button; };
+// 動かす所を変えたら、そちらで読みなおしておく (録音中・書き起こし中は、次の書き起こしのときに読む)
+$('device').onchange = () => { if (!rec && !busy) preload(); };
+$('spk').onchange = () => { if ($('spk').checked && !busy) preload(); };
 $('rec').onclick = guard(() => startRec(window.__targetTab)); // __targetTab は録画・テスト用 (ふだんは未設定で、パネルを開いたタブを録る)
 $('stop').onclick = guard(stopRec);
 $('file').onchange = guard(async () => { if ($('file').files[0]) await fromFile($('file').files[0]); });
@@ -197,3 +222,6 @@ $('save').onclick = () => {
 window.__test = async (path) => transcribe(await read_audio(chrome.runtime.getURL(path), SR), path);
 window.__diarize = async (path, speakers = 0) => diarize(await read_audio(chrome.runtime.getURL(path), SR), { speakers, debug: true });
 window.__rec = { start: (tabId) => startRec(tabId), stop: () => stopRec(), active: () => !!rec };
+window.__ready = () => getAsr().then(() => true); // 自動テスト用: 先読みが終わるのを待つ
+
+preload();
